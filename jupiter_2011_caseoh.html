@@ -1,0 +1,2233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JUPITER 2011: CASEOH'S KEY INCIDENT</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Share+Tech+Mono&display=swap');
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #030408; color: #f5e6c8; font-family: 'Share Tech Mono', monospace; }
+  #game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+  /* HUD OVERLAY */
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; display: none; }
+  .vignette {
+    position: fixed; inset: 0; pointer-events: none;
+    background: radial-gradient(circle at center, transparent 58%, rgba(0,0,0,0.65) 100%);
+  }
+  #damage-flash {
+    position: fixed; inset: 0; pointer-events: none; opacity: 0;
+    background: radial-gradient(circle, rgba(255,30,30,0.15) 20%, rgba(255,0,0,0.65) 100%);
+    transition: opacity 0.08s ease-out;
+  }
+  #parry-flash {
+    position: fixed; inset: 0; pointer-events: none; opacity: 0;
+    background: radial-gradient(circle, rgba(0,255,255,0.45) 0%, rgba(255,215,0,0.3) 60%, transparent 100%);
+    transition: opacity 0.12s ease-out;
+  }
+
+  /* CROSSHAIR */
+  #crosshair {
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: 32px; height: 32px; pointer-events: none;
+  }
+  #crosshair .dot {
+    position: absolute; top: 50%; left: 50%; width: 4px; height: 4px;
+    background: #ffd700; border-radius: 50%; transform: translate(-50%, -50%);
+    box-shadow: 0 0 8px #ffd700;
+  }
+  #crosshair .ring {
+    position: absolute; inset: 3px; border: 1.5px solid rgba(255, 215, 0, 0.7);
+    border-radius: 50%; transition: transform 0.07s ease-out, border-color 0.1s;
+  }
+  #crosshair.hit .ring { transform: scale(1.45); border-color: #ff3b30; }
+
+  /* TOP BAR */
+  #top-hud {
+    position: fixed; top: 14px; left: 18px; right: 18px;
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 16px;
+  }
+  .panel {
+    background: rgba(10, 12, 20, 0.82); border: 1px solid rgba(255, 196, 54, 0.45);
+    box-shadow: 0 0 18px rgba(0, 0, 0, 0.75), inset 0 0 12px rgba(255, 180, 30, 0.08);
+    padding: 10px 14px; backdrop-filter: blur(4px);
+  }
+  .sector-title {
+    font-family: 'Orbitron', sans-serif; font-weight: 900; font-size: 14px;
+    letter-spacing: 2px; color: #ffbe3b; text-transform: uppercase;
+  }
+  .objective-text { font-size: 13px; color: #e2e8f0; margin-top: 4px; }
+  .badge-row { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+  .badge {
+    font-size: 11px; padding: 2px 7px; border: 1px solid #ffbe3b;
+    background: rgba(255, 190, 59, 0.14); color: #ffd97d;
+  }
+  .badge.active-grav { border-color: #38bdf8; color: #7dd3fc; background: rgba(56, 189, 248, 0.2); }
+  .badge.secret { border-color: #a855f7; color: #e9d5ff; background: rgba(168, 85, 247, 0.2); }
+
+  /* ULTRAKILL STYLE METER */
+  #style-panel {
+    text-align: right; min-width: 230px; border-color: rgba(255, 70, 50, 0.6);
+  }
+  #style-rank {
+    font-family: 'Orbitron', sans-serif; font-weight: 900; font-size: 26px;
+    letter-spacing: 2px; color: #ff453a; text-shadow: 0 0 14px rgba(255, 69, 58, 0.75);
+  }
+  #style-bar-wrap { width: 100%; height: 6px; background: #1e2433; margin: 5px 0; overflow: hidden; }
+  #style-bar { width: 0%; height: 100%; background: linear-gradient(90deg, #ff9f0a, #ff3b30); transition: width 0.1s; }
+  #style-feed { font-size: 11px; color: #ffd60a; line-height: 1.35; min-height: 46px; }
+
+  /* MINIMAP */
+  #minimap-wrap {
+    position: fixed; top: 112px; left: 18px; width: 148px; height: 148px;
+    background: rgba(6, 9, 16, 0.85); border: 1px solid rgba(255, 190, 59, 0.5);
+    padding: 4px;
+  }
+  #minimap { width: 100%; height: 100%; display: block; }
+
+  /* CENTER PROMPTS & BANNERS */
+  #interact-prompt {
+    position: fixed; top: 58%; left: 50%; transform: translateX(-50%);
+    background: rgba(8, 12, 22, 0.9); border: 1px solid #ffd700;
+    padding: 8px 16px; font-size: 14px; color: #ffe680; display: none;
+    box-shadow: 0 0 16px rgba(255, 215, 0, 0.35);
+  }
+  #center-banner {
+    position: fixed; top: 24%; left: 50%; transform: translateX(-50%);
+    font-family: 'Orbitron', sans-serif; font-weight: 900; font-size: 24px;
+    color: #ffd700; text-shadow: 0 0 20px rgba(255, 180, 0, 0.9);
+    background: rgba(8, 10, 18, 0.85); border-top: 2px solid #ffd700; border-bottom: 2px solid #ffd700;
+    padding: 10px 28px; letter-spacing: 2px; opacity: 0; transition: opacity 0.25s;
+    text-align: center; pointer-events: none;
+  }
+
+  /* BOTTOM DOOM-STYLE STATUS BAR */
+  #bottom-hud {
+    position: fixed; bottom: 14px; left: 18px; right: 18px;
+    display: flex; justify-content: space-between; align-items: flex-end; gap: 14px;
+  }
+  .stat-cluster { display: flex; gap: 10px; align-items: stretch; }
+  .stat-box {
+    background: rgba(10, 12, 20, 0.88); border: 1px solid rgba(255, 190, 59, 0.5);
+    padding: 8px 14px; min-width: 115px;
+  }
+  .stat-label { font-size: 11px; color: #94a3b8; letter-spacing: 1.5px; }
+  .stat-val {
+    font-family: 'Orbitron', sans-serif; font-weight: 900; font-size: 28px;
+    color: #ffbe3b; line-height: 1.1; margin-top: 2px;
+  }
+  .stat-val.hp { color: #ff453a; }
+  .stat-val.armor { color: #38bdf8; }
+  .stat-bar { width: 100%; height: 5px; background: #1e293b; margin-top: 5px; }
+  .stat-bar-fill { height: 100%; transition: width 0.12s; }
+
+  /* CASEOH PORTRAIT */
+  #queso-mugshot {
+    width: 78px; height: 78px; border: 2px solid #ffbe3b; background: #121624;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    position: relative; overflow: hidden;
+  }
+  #queso-canvas { width: 74px; height: 60px; }
+  #queso-tag {
+    font-size: 10px; font-weight: bold; color: #05070d; background: #ffbe3b;
+    width: 100%; text-align: center; letter-spacing: 1px;
+  }
+
+  /* WEAPON RACK */
+  #weapon-rack { display: flex; gap: 6px; }
+  .wep-slot {
+    background: rgba(10, 12, 20, 0.85); border: 1px solid #334155;
+    padding: 6px 10px; min-width: 74px; text-align: center; opacity: 0.45;
+  }
+  .wep-slot.unlocked { opacity: 0.88; border-color: #64748b; }
+  .wep-slot.active {
+    opacity: 1; border-color: #ffd700; background: rgba(255, 215, 0, 0.16);
+    box-shadow: 0 0 12px rgba(255, 215, 0, 0.35);
+  }
+  .wep-key { font-size: 10px; color: #ffbe3b; }
+  .wep-name { font-size: 11px; font-weight: bold; color: #f8fafc; margin-top: 2px; }
+
+  /* SCREENS & MODALS */
+  .overlay-screen {
+    position: fixed; inset: 0; z-index: 30;
+    background: radial-gradient(circle at 50% 35%, rgba(28, 18, 10, 0.92), rgba(3, 4, 9, 0.98));
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 24px; text-align: center;
+  }
+  .title-super {
+    font-family: 'Orbitron', sans-serif; font-size: 14px; letter-spacing: 5px;
+    color: #ff6b35; margin-bottom: 8px;
+  }
+  .title-main {
+    font-family: 'Orbitron', sans-serif; font-weight: 900; font-size: clamp(28px, 5vw, 56px);
+    color: #ffd700; text-shadow: 0 0 30px rgba(255, 170, 0, 0.65);
+    line-height: 1.08; max-width: 920px;
+  }
+  .title-sub {
+    max-width: 760px; font-size: 14px; color: #cbd5e1; line-height: 1.55;
+    margin: 16px 0 22px;
+  }
+  .btn-primary {
+    font-family: 'Orbitron', sans-serif; font-weight: 900; font-size: 18px;
+    letter-spacing: 2px; padding: 14px 36px; border: 2px solid #ffd700;
+    background: linear-gradient(180deg, #ffbe3b, #d97706); color: #090a0f;
+    cursor: pointer; box-shadow: 0 0 24px rgba(255, 190, 59, 0.5);
+    transition: transform 0.1s, box-shadow 0.15s;
+  }
+  .btn-primary:hover { transform: scale(1.04); box-shadow: 0 0 34px rgba(255, 215, 0, 0.85); }
+  .controls-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 10px; max-width: 860px; width: 100%; margin-top: 22px; text-align: left;
+  }
+  .ctrl-card {
+    background: rgba(15, 20, 34, 0.8); border: 1px solid rgba(255, 190, 59, 0.3);
+    padding: 9px 12px; font-size: 12px; color: #e2e8f0;
+  }
+  .ctrl-card b { color: #ffd700; }
+
+  /* TERMINAL MODAL */
+  #terminal-modal {
+    position: fixed; inset: 0; z-index: 25; background: rgba(2, 6, 14, 0.82);
+    display: none; align-items: center; justify-content: center; pointer-events: auto;
+  }
+  .term-window {
+    width: min(640px, 92vw); background: #061018; border: 2px solid #38bdf8;
+    box-shadow: 0 0 40px rgba(56, 189, 248, 0.35); padding: 22px;
+  }
+  .term-header {
+    font-family: 'Orbitron', sans-serif; font-size: 16px; color: #38bdf8;
+    border-bottom: 1px solid rgba(56, 189, 248, 0.4); padding-bottom: 8px; margin-bottom: 14px;
+    display: flex; justify-content: space-between;
+  }
+  .term-body { font-size: 14px; line-height: 1.6; color: #bae6fd; white-space: pre-line; margin-bottom: 18px; }
+  .term-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+  .term-btn {
+    font-family: 'Share Tech Mono', monospace; font-size: 14px; padding: 9px 16px;
+    border: 1px solid #38bdf8; background: rgba(56, 189, 248, 0.15); color: #e0f2fe;
+    cursor: pointer;
+  }
+  .term-btn:hover { background: #38bdf8; color: #041019; }
+</style>
+</head>
+<body>
+
+<canvas id="game-canvas"></canvas>
+
+<!-- IN-GAME HUD -->
+<div id="hud">
+  <div class="vignette"></div>
+  <div id="damage-flash"></div>
+  <div id="parry-flash"></div>
+
+  <div id="crosshair">
+    <div class="ring"></div>
+    <div class="dot"></div>
+  </div>
+
+  <div id="top-hud">
+    <div class="panel">
+      <div class="sector-title" id="hud-level-title">SECTOR 01 // JUPITER ORBITAL DOCK</div>
+      <div class="objective-text" id="hud-objective">Purge Golden Keys &amp; Unlock Blast Doors</div>
+      <div class="badge-row">
+        <span class="badge" id="hud-enemies">KEYS REMAINING: 0</span>
+        <span class="badge" id="hud-gravity">GRAVITY: 1.00G STANDARD</span>
+        <span class="badge secret" id="hud-secret">SECRET NODES: 0/3</span>
+      </div>
+    </div>
+
+    <div class="panel" id="style-panel">
+      <div id="style-rank">DESTRUCTIVE</div>
+      <div id="style-bar-wrap"><div id="style-bar"></div></div>
+      <div id="style-feed">+ CASEOH DEPLOYED<br>+ ORBITAL BREACH DETECTED</div>
+    </div>
+  </div>
+
+  <div id="minimap-wrap">
+    <canvas id="minimap" width="148" height="148"></canvas>
+  </div>
+
+  <div id="interact-prompt">PRESS [E] TO ACCESS TERMINAL</div>
+  <div id="center-banner">SECTOR CLEARED</div>
+
+  <div id="bottom-hud">
+    <div class="stat-cluster">
+      <div id="queso-mugshot">
+        <canvas id="queso-canvas" width="74" height="60"></canvas>
+        <div id="queso-tag">CASEOH</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">HEAVY HEALTH</div>
+        <div class="stat-val hp" id="hud-hp">200</div>
+        <div class="stat-bar"><div class="stat-bar-fill" id="bar-hp" style="width:100%;background:#ff453a;"></div></div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">TITAN ARMOR</div>
+        <div class="stat-val armor" id="hud-armor">100</div>
+        <div class="stat-bar"><div class="stat-bar-fill" id="bar-armor" style="width:100%;background:#38bdf8;"></div></div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">AMMO / ENERGY</div>
+        <div class="stat-val" id="hud-ammo">INF</div>
+        <div class="stat-bar"><div class="stat-bar-fill" id="bar-dash" style="width:100%;background:#ffd700;"></div></div>
+      </div>
+    </div>
+
+    <div id="weapon-rack">
+      <div class="wep-slot unlocked active" data-wep="0"><div class="wep-key">[1]</div><div class="wep-name">FISTS</div></div>
+      <div class="wep-slot" data-wep="1"><div class="wep-key">[2]</div><div class="wep-name">MARKSMAN</div></div>
+      <div class="wep-slot" data-wep="2"><div class="wep-key">[3]</div><div class="wep-name">SHOTGUN</div></div>
+      <div class="wep-slot" data-wep="3"><div class="wep-key">[4]</div><div class="wep-name">NAILGUN</div></div>
+      <div class="wep-slot" data-wep="4"><div class="wep-key">[5]</div><div class="wep-name">RAILGUN</div></div>
+      <div class="wep-slot" data-wep="5"><div class="wep-key">[6]</div><div class="wep-name">ROCKET</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- TERMINAL MODAL -->
+<div id="terminal-modal">
+  <div class="term-window">
+    <div class="term-header">
+      <span id="term-title">JOVIAN STATION TERMINAL</span>
+      <span>[ESC / E TO CLOSE]</span>
+    </div>
+    <div class="term-body" id="term-body"></div>
+    <div class="term-actions" id="term-actions"></div>
+  </div>
+</div>
+
+<!-- START SCREEN -->
+<div class="overlay-screen" id="start-screen">
+  <div class="title-super">U.A.C. JOVIAN STATION // YEAR 2011 INCIDENT</div>
+  <div class="title-main">JUPITER 2011: CASEOH'S KEY INCIDENT</div>
+  <div class="title-sub">
+    Anomalous 3D Golden Face-Keys have breached the reinforced observation viewports from deep Jovian orbit.
+    Suit up as <b>CASEOH ("QUESO")</b> across <b>5 massive multi-room sectors</b>, smash through blast doors,
+    unlock an arsenal of 6 sculpted 3D weapons, toggle Anti-Gravity terminals, parry golden keyhole bolts,
+    and uncover the secret <b>"Aiden was here"</b> vault.
+  </div>
+  <button class="btn-primary" id="start-btn">ENTER JUPITER STATION</button>
+  <div class="controls-grid">
+    <div class="ctrl-card"><b>WASD + MOUSE</b>: Move &amp; Aim (Click canvas to lock pointer)</div>
+    <div class="ctrl-card"><b>SPACE</b>: Jump / Double-Jump (Moon-float in Anti-Gravity)</div>
+    <div class="ctrl-card"><b>SHIFT</b>: High-Velocity Titan Dash (3 Charges)</div>
+    <div class="ctrl-card"><b>C / CTRL (Mid-Air)</b>: CaseOh Seismic Slam (Flings Keys!)</div>
+    <div class="ctrl-card"><b>LEFT CLICK</b>: Primary Fire &nbsp;|&nbsp; <b>RIGHT CLICK</b>: Alt-Fire / Coin / Core</div>
+    <div class="ctrl-card"><b>F</b>: Feedbacker Parry (Deflects Golden Bolts &amp; Heals)</div>
+    <div class="ctrl-card"><b>E</b>: Activate Terminals, Blast Doors &amp; Secret Nodes</div>
+    <div class="ctrl-card"><b>1 - 6 / SCROLL</b>: Switch 3D Sculpted Weapons</div>
+  </div>
+</div>
+
+<!-- VICTORY / GAMEOVER SCREEN -->
+<div class="overlay-screen" id="end-screen" style="display:none;">
+  <div class="title-super" id="end-super">INCIDENT REPORT</div>
+  <div class="title-main" id="end-title">STATION SECURED</div>
+  <div class="title-sub" id="end-desc">CaseOh has survived the Jupiter 2011 Key Incident.</div>
+  <button class="btn-primary" id="restart-btn">PLAY AGAIN</button>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* ============================================================================
+   1. PROCEDURAL PBR TEXTURES & GOLDEN FACE-KEY SCULPTURE MAP
+   ============================================================================ */
+function makeCanvas(w, h, fn) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+const TEX = {
+  wall: makeCanvas(512, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#232834'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#1b202b'; ctx.fillRect(16, 16, w - 32, h - 32);
+    ctx.strokeStyle = '#394256'; ctx.lineWidth = 6; ctx.strokeRect(18, 18, w - 36, h - 36);
+    // Hazard stripe at base
+    ctx.save(); ctx.beginPath(); ctx.rect(0, h - 54, w, 54); ctx.clip();
+    ctx.fillStyle = '#d97706'; ctx.fillRect(0, h - 54, w, 54);
+    ctx.fillStyle = '#111318';
+    for (let x = -60; x < w + 60; x += 48) {
+      ctx.beginPath(); ctx.moveTo(x, h - 54); ctx.lineTo(x + 24, h - 54);
+      ctx.lineTo(x + 4, h); ctx.lineTo(x - 20, h); ctx.fill();
+    }
+    ctx.restore();
+    // Rivets & tech ribs
+    ctx.fillStyle = '#4b5563';
+    for (let y = 48; y < h - 70; y += 64) {
+      ctx.fillRect(36, y, w - 72, 8);
+      ctx.beginPath(); ctx.arc(28, y + 4, 4, 0, Math.PI * 2); ctx.arc(w - 28, y + 4, 4, 0, Math.PI * 2); ctx.fill();
+    }
+  }),
+  floor: makeCanvas(512, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#161922'; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#282e3d'; ctx.lineWidth = 4;
+    for (let i = 0; i <= 4; i++) {
+      const p = i * 128;
+      ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, h); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(w, p); ctx.stroke();
+    }
+    ctx.fillStyle = '#1f2430';
+    for (let gx = 0; gx < 4; gx++) for (let gy = 0; gy < 4; gy++) {
+      ctx.fillRect(gx * 128 + 14, gy * 128 + 14, 100, 100);
+      ctx.fillStyle = '#2d3548';
+      for (let d = 24; d < 100; d += 22) ctx.fillRect(gx * 128 + d, gy * 128 + 26, 12, 4);
+      ctx.fillStyle = '#1f2430';
+    }
+  }),
+  ceiling: makeCanvas(512, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#0e1118'; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#1f2636'; ctx.lineWidth = 8; ctx.strokeRect(12, 12, w - 24, h - 24);
+    ctx.fillStyle = '#38bdf8'; ctx.fillRect(64, 244, w - 128, 24);
+    ctx.fillStyle = 'rgba(56,189,248,0.25)'; ctx.fillRect(48, 232, w - 96, 48);
+  }),
+  door: makeCanvas(512, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#3b2810'; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 12; ctx.strokeRect(14, 14, w - 28, h - 28);
+    ctx.fillStyle = '#fbbf24'; ctx.font = 'bold 42px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('BLAST DOOR', w / 2, 110);
+    ctx.fillText('LOCKED', w / 2, 165);
+    // Keyhole emblem
+    ctx.fillStyle = '#090b10';
+    ctx.beginPath(); ctx.arc(w / 2, 285, 42, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(w / 2 - 22, 310); ctx.lineTo(w / 2 + 22, 310);
+    ctx.lineTo(w / 2 + 34, 415); ctx.lineTo(w / 2 - 34, 415); ctx.fill();
+  }),
+  secretDoor: makeCanvas(512, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#1b0f2e'; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#a855f7'; ctx.lineWidth = 12; ctx.strokeRect(14, 14, w - 28, h - 28);
+    ctx.fillStyle = '#e9d5ff'; ctx.font = 'bold 34px monospace'; ctx.textAlign = 'center';
+    ctx.fillText('VAULT 04 // EASTER', w / 2, 150);
+    ctx.fillStyle = '#c084fc'; ctx.font = '24px monospace';
+    ctx.fillText('ACTIVATE 3 NODES', w / 2, 250);
+    ctx.fillText('TO UNLOCK SECRET', w / 2, 290);
+  }),
+  aidenPlaque: makeCanvas(512, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#090514'; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#ffd700'; ctx.lineWidth = 10; ctx.strokeRect(10, 10, w - 20, h - 20);
+    ctx.fillStyle = '#ffd700'; ctx.font = 'bold 48px monospace'; ctx.textAlign = 'center';
+    ctx.fillText('Aiden was here', w / 2, 120);
+    ctx.fillStyle = '#a855f7'; ctx.font = '22px monospace';
+    ctx.fillText('// JUPITER 2011 SECRET COMPLETED //', w / 2, 180);
+  }),
+  jupiter: makeCanvas(1024, 512, (ctx, w, h) => {
+    const bands = [
+      '#c89d74', '#e3c7a6', '#a86b43', '#edd8be', '#9c5233',
+      '#d9b086', '#8a4429', '#e8cfa8', '#b8764b', '#d4aa80'
+    ];
+    const bh = h / bands.length;
+    bands.forEach((col, i) => {
+      ctx.fillStyle = col;
+      ctx.fillRect(0, i * bh, w, bh + 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      for (let x = 0; x < w; x += 32) {
+        ctx.beginPath();
+        ctx.ellipse(x + (i % 2) * 16, i * bh + bh * 0.5, 28, bh * 0.28, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+    // Great Red Spot
+    const grd = ctx.createRadialGradient(680, 325, 10, 680, 325, 76);
+    grd.addColorStop(0, '#9e2a1c'); grd.addColorStop(0.65, '#c94a2c'); grd.addColorStop(1, 'rgba(201,74,44,0)');
+    ctx.fillStyle = grd;
+    ctx.beginPath(); ctx.ellipse(680, 325, 82, 46, 0, 0, Math.PI * 2); ctx.fill();
+  }),
+  // Detailed sculpted golden face texture matching the user's Golden Face-Key image
+  keyFace: makeCanvas(512, 512, (ctx, w, h) => {
+    const bg = ctx.createRadialGradient(256, 240, 30, 256, 256, 256);
+    bg.addColorStop(0, '#fae078'); bg.addColorStop(0.65, '#d4a328'); bg.addColorStop(1, '#7c5608');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+
+    // Metallic brushed sheen
+    ctx.strokeStyle = 'rgba(255,248,200,0.14)'; ctx.lineWidth = 2;
+    for (let y = 0; y < h; y += 6) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+
+    // Heavy eyelids & eyes (matching the stoic squinted look in the photo)
+    const drawEye = (cx, cy) => {
+      ctx.fillStyle = '#6b4706';
+      ctx.beginPath(); ctx.ellipse(cx, cy, 44, 18, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#f5d264';
+      ctx.beginPath(); ctx.ellipse(cx, cy + 3, 38, 12, 0, 0, Math.PI * 2); ctx.fill();
+      // Pupil / iris relief
+      ctx.fillStyle = '#3d2602';
+      ctx.beginPath(); ctx.arc(cx, cy + 3, 10, 0, Math.PI * 2); ctx.fill();
+      // Heavy upper brow ridge
+      ctx.strokeStyle = '#5c3c04'; ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.moveTo(cx - 46, cy - 10); ctx.quadraticCurveTo(cx, cy - 24, cx + 46, cy - 8); ctx.stroke();
+    };
+    drawEye(182, 188);
+    drawEye(330, 188);
+
+    // Broad sculpted nose
+    ctx.fillStyle = '#e8be48';
+    ctx.beginPath();
+    ctx.moveTo(256, 175); ctx.lineTo(224, 268); ctx.quadraticCurveTo(256, 282, 288, 268);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#4a3003';
+    ctx.beginPath(); ctx.ellipse(234, 268, 12, 7, -0.2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(278, 268, 12, 7, 0.2, 0, Math.PI * 2); ctx.fill();
+
+    // Prominent sculpted lips & chin (exact match to photo)
+    ctx.fillStyle = '#8c600c';
+    ctx.beginPath(); ctx.ellipse(256, 344, 88, 34, 0, 0, Math.PI * 2); ctx.fill();
+    // Upper lip highlight
+    ctx.fillStyle = '#f7d872';
+    ctx.beginPath(); ctx.ellipse(256, 332, 82, 16, 0, 0, Math.PI * 2); ctx.fill();
+    // Lower lip highlight
+    ctx.fillStyle = '#e8be48';
+    ctx.beginPath(); ctx.ellipse(256, 356, 74, 17, 0, 0, Math.PI * 2); ctx.fill();
+    // Mouth crease
+    ctx.strokeStyle = '#3b2402'; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.moveTo(170, 344); ctx.quadraticCurveTo(256, 336, 342, 344); ctx.stroke();
+    // Chin crease
+    ctx.strokeStyle = '#6e4a07'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.arc(256, 386, 48, 0.25, Math.PI - 0.25); ctx.stroke();
+  })
+};
+
+/* ============================================================================
+   2. WEB AUDIO PROCEDURAL SOUND ENGINE (GUNS, SLAMS, PARRY, KEY SHRIEKS)
+   ============================================================================ */
+class SoundEngine {
+  constructor() { this.ctx = null; }
+  init() {
+    if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+  }
+  play(type) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.connect(gain); gain.connect(this.ctx.destination);
+
+    if (type === 'revolver') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(420, t); osc.frequency.exponentialRampToValueAtTime(55, t + 0.16);
+      gain.gain.setValueAtTime(0.32, t); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
+      osc.start(t); osc.stop(t + 0.17);
+    } else if (type === 'coin') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(1680, t); osc.frequency.exponentialRampToValueAtTime(2450, t + 0.22);
+      gain.gain.setValueAtTime(0.22, t); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+      osc.start(t); osc.stop(t + 0.24);
+    } else if (type === 'shotgun') {
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(160, t); osc.frequency.exponentialRampToValueAtTime(34, t + 0.28);
+      gain.gain.setValueAtTime(0.4, t); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.29);
+      osc.start(t); osc.stop(t + 0.29);
+    } else if (type === 'nail') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(640, t); osc.frequency.exponentialRampToValueAtTime(140, t + 0.06);
+      gain.gain.setValueAtTime(0.16, t); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.065);
+      osc.start(t); osc.stop(t + 0.065);
+    } else if (type === 'rail') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(980, t); osc.frequency.exponentialRampToValueAtTime(75, t + 0.45);
+      gain.gain.setValueAtTime(0.42, t); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.46);
+      osc.start(t); osc.stop(t + 0.46);
+    } else if (type === 'rocket' || type === 'explosion') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(125, t); osc.frequency.exponentialRampToValueAtTime(24, t + 0.42);
+      gain.gain.setValueAtTime(0.45, t); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.44);
+      osc.start(t); osc.stop(t + 0.44);
+    } else if (type === 'slam') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(110, t); osc.frequency.exponentialRampToValueAtTime(22, t + 0.36);
+      gain.gain.setValueAtTime(0.55, t); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+      osc.start(t); osc.stop(t + 0.38);
+    } else if (type === 'parry') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(520, t); osc.frequency.setValueAtTime(1040, t + 0.06);
+      gain.gain.setValueAtTime(0.4, t); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+      osc.start(t); osc.stop(t + 0.32);
+    } else if (type === 'glass') {
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(1200, t); osc.frequency.exponentialRampToValueAtTime(260, t + 0.25);
+      gain.gain.setValueAtTime(0.28, t); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
+      osc.start(t); osc.stop(t + 0.26);
+    } else if (type === 'door') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(85, t); osc.frequency.linearRampToValueAtTime(145, t + 0.45);
+      gain.gain.setValueAtTime(0.26, t); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.48);
+      osc.start(t); osc.stop(t + 0.48);
+    }
+  }
+}
+const SFX = new SoundEngine();
+
+/* ============================================================================
+   3. CASEOH ("QUESO") HUD MUGSHOT RENDERER
+   ============================================================================ */
+function drawCaseOhMugshot(hp, rageTimer) {
+  const c = document.getElementById('queso-canvas');
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, c.width, c.height);
+  // Blue hoodie shoulders
+  ctx.fillStyle = '#1d4ed8';
+  ctx.beginPath(); ctx.ellipse(37, 62, 34, 18, 0, Math.PI, Math.PI * 2); ctx.fill();
+  // Head & ginger beard
+  ctx.fillStyle = '#f1c29b';
+  ctx.beginPath(); ctx.ellipse(37, 30, 19, 22, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#b45309';
+  ctx.beginPath(); ctx.arc(37, 33, 19, 0.15, Math.PI - 0.15); ctx.fill();
+  // Hair
+  ctx.beginPath(); ctx.arc(37, 22, 19, Math.PI, Math.PI * 2); ctx.fill();
+  // Eyes
+  ctx.fillStyle = rageTimer > 0 ? '#ff3b30' : '#ffffff';
+  ctx.fillRect(26, 24, 7, 5); ctx.fillRect(41, 24, 7, 5);
+  ctx.fillStyle = '#090a0f';
+  ctx.fillRect(29, 25, 3, 3); ctx.fillRect(44, 25, 3, 3);
+  // Mouth expression
+  ctx.fillStyle = '#450a0a';
+  if (rageTimer > 0 || hp < 70) {
+    ctx.beginPath(); ctx.ellipse(37, 41, 8, 5, 0, 0, Math.PI * 2); ctx.fill();
+  } else {
+    ctx.fillRect(31, 39, 12, 3);
+  }
+}
+
+/* ============================================================================
+   4. 3D SCENE, JUPITER SKYBOX & FIRST-PERSON SCULPTED VIEWMODEL
+   ============================================================================ */
+const canvas = document.getElementById('game-canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x020308);
+scene.fog = new THREE.FogExp2(0x060812, 0.0085);
+
+const camera = new THREE.PerspectiveCamera(78, window.innerWidth / window.innerHeight, 0.1, 900);
+scene.add(camera);
+
+// Lighting
+const hemiLight = new THREE.HemisphereLight(0xffdca8, 0x1e293b, 1.35);
+scene.add(hemiLight);
+const jupiterSunlight = new THREE.DirectionalLight(0xffcfa0, 1.85);
+jupiterSunlight.position.set(140, 90, -180);
+scene.add(jupiterSunlight);
+
+// Massive 3D Rotating Planet Jupiter & Starfield visible through station windows
+const starGeo = new THREE.BufferGeometry();
+const starVerts = [];
+for (let i = 0; i < 2400; i++) {
+  const r = 360 + Math.random() * 240;
+  const theta = Math.random() * Math.PI * 2;
+  const phi = Math.acos(2 * Math.random() - 1);
+  starVerts.push(r * Math.sin(phi) * Math.cos(theta), r * Math.cos(phi), r * Math.sin(phi) * Math.sin(theta));
+}
+starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starVerts, 3));
+const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xfff4d6, size: 1.4 }));
+scene.add(stars);
+
+const jupiterMesh = new THREE.Mesh(
+  new THREE.SphereGeometry(135, 64, 48),
+  new THREE.MeshStandardMaterial({ map: TEX.jupiter, roughness: 0.75, metalness: 0.05 })
+);
+jupiterMesh.position.set(220, 42, -260);
+jupiterMesh.rotation.z = 0.14;
+scene.add(jupiterMesh);
+
+// Jupiter's subtle ring & Io moon
+const jupiterRing = new THREE.Mesh(
+  new THREE.RingGeometry(155, 195, 64),
+  new THREE.MeshBasicMaterial({ color: 0xd9a773, side: THREE.DoubleSide, transparent: true, opacity: 0.22 })
+);
+jupiterRing.rotation.x = Math.PI * 0.44;
+jupiterMesh.add(jupiterRing);
+
+const ioMoon = new THREE.Mesh(
+  new THREE.SphereGeometry(11, 24, 24),
+  new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.6 })
+);
+ioMoon.position.set(85, 22, -165);
+scene.add(ioMoon);
+
+/* ============================================================================
+   5. SCULPTED 3D VIEWMODEL ARMS & 6 DETAILED 3D WEAPONS
+   ============================================================================ */
+const viewRig = new THREE.Group();
+camera.add(viewRig);
+
+const matSkin = new THREE.MeshStandardMaterial({ color: 0xf0be96, roughness: 0.65 });
+const matHoodie = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.85 });
+const matSteel = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.85, roughness: 0.22 });
+const matDarkMetal = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.35 });
+const matGold = new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.9, roughness: 0.18, emissive: 0x332200 });
+const matPlasma = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 1.5 });
+
+// Left Feedbacker Parry Arm (CaseOh's blue hoodie sleeve + heavy fist)
+const leftArm = new THREE.Group();
+leftArm.position.set(-0.46, -0.38, -0.55);
+const lSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.65, 14), matHoodie);
+lSleeve.rotation.x = Math.PI * 0.42; lSleeve.position.z = 0.2;
+const lFist = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.16, 0.2), matSkin);
+lFist.position.set(0, 0.03, -0.14);
+const lKnuckle = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.06, 0.07), matGold);
+lKnuckle.position.set(0, 0.05, -0.23);
+leftArm.add(lSleeve, lFist, lKnuckle);
+viewRig.add(leftArm);
+
+// Right Weapon & Arm Group
+const rightArm = new THREE.Group();
+rightArm.position.set(0.42, -0.34, -0.55);
+const rSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.6, 14), matHoodie);
+rSleeve.rotation.x = Math.PI * 0.44; rSleeve.position.set(0.06, -0.06, 0.28);
+rightArm.add(rSleeve);
+viewRig.add(rightArm);
+
+const weaponMeshes = [];
+function buildWeapons() {
+  // 0: Heavy Titan Fists
+  const g0 = new THREE.Group();
+  const rFist = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.18, 0.22), matSkin);
+  const rPlate = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.07, 0.08), matGold);
+  rPlate.position.set(0, 0.04, -0.1);
+  g0.add(rFist, rPlate);
+
+  // 1: M2011 Marksman Revolver (Sculpted barrel, cylinder, gold trim)
+  const g1 = new THREE.Group();
+  const revBody = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.13, 0.28), matDarkMetal);
+  const revCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.11, 12), matGold);
+  revCyl.rotation.x = Math.PI / 2; revCyl.position.set(0, 0.02, -0.04);
+  const revBarrel = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.065, 0.34), matSteel);
+  revBarrel.position.set(0, 0.045, -0.26);
+  const revSight = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.025, 0.03), matPlasma);
+  revSight.position.set(0, 0.085, -0.4);
+  g1.add(revBody, revCyl, revBarrel, revSight);
+
+  // 2: Core Eject Shotgun (Double-barreled heavy heat-sink pump)
+  const g2 = new THREE.Group();
+  const sgRec = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.15, 0.42), matDarkMetal);
+  const sgB1 = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.48, 12), matSteel);
+  sgB1.rotation.x = Math.PI / 2; sgB1.position.set(-0.034, 0.04, -0.34);
+  const sgB2 = sgB1.clone(); sgB2.position.x = 0.034;
+  const sgCore = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 12), matPlasma);
+  sgCore.position.set(0, 0.085, -0.15);
+  g2.add(sgRec, sgB1, sgB2, sgCore);
+
+  // 3: Triple-Barrel Rotary Nailgun
+  const g3 = new THREE.Group();
+  const ngDrum = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.24, 16), matDarkMetal);
+  ngDrum.rotation.z = Math.PI / 2; ngDrum.position.set(0, -0.04, -0.08);
+  const ngRotor = new THREE.Group(); ngRotor.position.set(0, 0.03, -0.34);
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2;
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.46, 10), matGold);
+    b.rotation.x = Math.PI / 2; b.position.set(Math.cos(a) * 0.042, Math.sin(a) * 0.042, 0);
+    ngRotor.add(b);
+  }
+  g3.userData.rotor = ngRotor;
+  g3.add(ngDrum, ngRotor);
+
+  // 4: Jupiter Plasma Railcannon
+  const g4 = new THREE.Group();
+  const rcBody = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.56), matDarkMetal);
+  const rcRailTop = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.03, 0.68), matGold);
+  rcRailTop.position.set(0, 0.09, -0.22);
+  const rcRailBot = rcRailTop.clone(); rcRailBot.position.y = -0.04;
+  const rcBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.64, 12), matPlasma);
+  rcBeam.rotation.x = Math.PI / 2; rcBeam.position.set(0, 0.025, -0.22);
+  g4.add(rcBody, rcRailTop, rcRailBot, rcBeam);
+
+  // 5: Heavy Orbital Rocket Launcher
+  const g5 = new THREE.Group();
+  const rlTube = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.78, 16), matDarkMetal);
+  rlTube.rotation.x = Math.PI / 2; rlTube.position.set(0, 0.04, -0.22);
+  const rlMuzzle = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.022, 10, 20), matGold);
+  rlMuzzle.position.set(0, 0.04, -0.61);
+  g5.add(rlTube, rlMuzzle);
+
+  [g0, g1, g2, g3, g4, g5].forEach((g, idx) => {
+    g.visible = idx === 0;
+    rightArm.add(g);
+    weaponMeshes.push(g);
+  });
+}
+buildWeapons();
+
+// Muzzle flash light
+const muzzleLight = new THREE.PointLight(0xffbe3b, 0, 14);
+muzzleLight.position.set(0.35, -0.15, -1.1);
+camera.add(muzzleLight);
+
+/* ============================================================================
+   6. 3D SCULPTED GOLDEN FACE-KEY ENEMY FACTORY (FROM USER'S PNG IMAGE)
+   ============================================================================ */
+const matKeyGold = new THREE.MeshStandardMaterial({
+  color: 0xf2c138, metalness: 0.88, roughness: 0.22, emissive: 0x241600
+});
+const matKeyFace = new THREE.MeshStandardMaterial({
+  map: TEX.keyFace, bumpMap: TEX.keyFace, bumpScale: 0.08,
+  metalness: 0.78, roughness: 0.28
+});
+
+function createGoldenKeyMesh(type) {
+  const root = new THREE.Group();
+
+  // Key Bow (Circular Head with Top Ring Hole)
+  const bowOuter = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 0.34, 28), matKeyGold);
+  bowOuter.rotation.x = Math.PI / 2;
+  bowOuter.position.y = 1.15;
+  root.add(bowOuter);
+
+  // Embossed 3D Golden Face on Front & Back of Key Bow
+  const faceFront = new THREE.Mesh(new THREE.CylinderGeometry(0.96, 0.96, 0.06, 28), matKeyFace);
+  faceFront.rotation.x = Math.PI / 2;
+  faceFront.rotation.y = Math.PI / 2;
+  faceFront.position.set(0, 1.15, 0.16);
+  root.add(faceFront);
+
+  const faceBack = faceFront.clone();
+  faceBack.position.z = -0.16;
+  root.add(faceBack);
+
+  // Keyring Loop at Top
+  const ringLoop = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.11, 12, 24), matKeyGold);
+  ringLoop.position.set(0, 2.18, 0);
+  root.add(ringLoop);
+
+  // Collar Shoulder
+  const collar = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.26, 0.36), matKeyGold);
+  collar.position.set(0, 0.08, 0);
+  root.add(collar);
+
+  // Grooved Key Shaft / Blade
+  const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.46, 1.95, 0.28), matKeyGold);
+  shaft.position.set(0, -0.95, 0);
+  root.add(shaft);
+
+  const groove = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.85, 0.32), matDarkMetal);
+  groove.position.set(-0.06, -0.95, 0);
+  root.add(groove);
+
+  // Serrated Key Bitting / Teeth (Right Side)
+  const teethOffsets = [-0.32, -0.72, -1.12, -1.52];
+  teethOffsets.forEach((ty, idx) => {
+    const w = idx % 2 === 0 ? 0.42 : 0.28;
+    const tooth = new THREE.Mesh(new THREE.BoxGeometry(w, 0.24, 0.24), matKeyGold);
+    tooth.position.set(0.22 + w * 0.5, ty, 0);
+    root.add(tooth);
+  });
+
+  // Archetype Aura / Crown differentiation
+  if (type === 'caster') {
+    const orb = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.32, 0),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true })
+    );
+    orb.position.set(0, 2.75, 0);
+    root.add(orb);
+    root.userData.orb = orb;
+  } else if (type === 'titan') {
+    const crown = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.09, 10, 28), matPlasma);
+    crown.position.set(0, 1.15, 0);
+    root.add(crown);
+  }
+
+  return root;
+}
+
+/* ============================================================================
+   7. FIVE MASSIVE MULTI-ROOM LEVELS (DOOM MAZES + JUPITER WINDOWS + SECRETS)
+   ============================================================================ */
+const CELL = 10; // 10m per grid tile -> massive DOOM/ULTRAKILL halls & arenas
+const WALL_H = 9.5;
+
+// Legend:
+// '#' = Reinforced Wall
+// 'W' = Jupiter Viewport Glass Window (Keys outside space can smash through!)
+// '.' = Floor
+// 'S' = CaseOh Spawn
+// 'D' = Security Blast Door (Unlocked via Terminal or Sector Purge)
+// 'E' = Final Exit Airlock Door
+// 'T' = Security / Door Override Terminal
+// 'G' = Anti-Gravity Toggle Terminal
+// 'L' = Jupiter 2011 Incident Lore Terminal
+// 'N' = Hidden Secret Node (3 per level -> unlocks "Aiden was here" Vault!)
+// 'V' = Secret Vault Door ("Aiden was here")
+// 'A' = Plaque inside Secret Vault
+// '2'..'6' = Weapon Pedestal Unlock (2=Marksman, 3=Shotgun, 4=Nailgun, 5=Railgun, 6=Rocket)
+// 'k' = Scout Key (fast, agile), 'b' = Bruiser Key (tanky), 'c' = Caster Key (ranged bolts), 'J' = Titan Juggernaut Key
+// 'O' = Outer Space Enemy Spawn Anchor (outside 'W' windows!)
+
+const LEVELS = [
+  {
+    name: "SECTOR 01 // JUPITER ORBITAL DOCK",
+    weaponUnlock: 2,
+    skyTint: 0x050814,
+    grid: [
+      "###########WWWWWW###########",
+      "#O...O....W......W....O...O#",
+      "###########......###########",
+      "#S....2...D..k...D...T....G#",
+      "#.........#......#.........#",
+      "#.N.......#..b...#.......N.#",
+      "###########..D...###########",
+      "#...c.....#......#.....c...#",
+      "#..k..k...D......D...b..k..#",
+      "#.........#..L...#.........#",
+      "#####D#########D#######D####",
+      "#....#....#......#....#....#",
+      "#.N..#....W..J...W....#..A.#",
+      "#....#....W......W....#..V.#",
+      "###########..E...###########"
+    ]
+  },
+  {
+    name: "SECTOR 02 // CRYO-CONTAINMENT MAZE",
+    weaponUnlock: 3,
+    skyTint: 0x04101c,
+    grid: [
+      "#########WWWWWWWWWW#########",
+      "#O..O...W..........W...O..O#",
+      "#########..........#########",
+      "#S...3..D...k..k...D..G...T#",
+      "#.......#..........#.......#",
+      "#.N..b..#....c.....#..b..N.#",
+      "#####D#######D#########D####",
+      "#........#........#........#",
+      "#..k..c..D...J....D..c..k..#",
+      "#........#........#........#",
+      "####D#########D#########D###",
+      "#...#...L.#.......#.N...#..#",
+      "#...#.....W..b.b..W.....#.A#",
+      "#...#.....W.......W.....#.V#",
+      "###########...E...##########"
+    ]
+  },
+  {
+    name: "SECTOR 03 // MAGNETOSPHERE REACTOR",
+    weaponUnlock: 4,
+    skyTint: 0x12081c,
+    grid: [
+      "########WWWWWWWWWWWW########",
+      "#O.O.O..W..........W..O.O.O#",
+      "########............########",
+      "#S..4...D..k..c..k.D..T...G#",
+      "#.......#..........#.......#",
+      "#.N..c..#....b.....#..c..N.#",
+      "####D#########D#########D###",
+      "#.......#..........#.......#",
+      "#.b...b.D..J....J..D.b...b.#",
+      "#.......#..........#.......#",
+      "#####D########D########D####",
+      "#....#..L.#........#.N.#...#",
+      "#....#....W..c..c..W...#.A.#",
+      "#....#....W........W...#.V.#",
+      "###########...E....#########"
+    ]
+  },
+  {
+    name: "SECTOR 04 // GREAT RED SPOT OBSERVATORY",
+    weaponUnlock: 5,
+    skyTint: 0x1a0908,
+    grid: [
+      "#######WWWWWWWWWWWWWW#######",
+      "#O.O.O.W............W.O.O.O#",
+      "#######..............#######",
+      "#S..5..D..k..b..k...D..G..T#",
+      "#......#............#......#",
+      "#.N..b.#...c....c...#.b..N.#",
+      "####D#########D#########D###",
+      "#......#............#......#",
+      "#.c..J.D...k....k...D.J..c.#",
+      "#......#............#......#",
+      "#####D########D########D####",
+      "#....#..L.#........#.N.#...#",
+      "#....#....W..J..b..W...#.A.#",
+      "#....#....W........W...#.V.#",
+      "###########...E....#########"
+    ]
+  },
+  {
+    name: "SECTOR 05 // CENTRAL KEY CORE NEXUS",
+    weaponUnlock: 6,
+    skyTint: 0x181004,
+    grid: [
+      "######WWWWWWWWWWWWWWWW######",
+      "#O.O..W..............W..O.O#",
+      "######................######",
+      "#S..6.D..k..c..c..k..D.T..G#",
+      "#.....#..............#.....#",
+      "#.N.b.#...J......J...#.b.N.#",
+      "####D#########D#########D###",
+      "#.....#..............#.....#",
+      "#.c.J.D..b...k....b..D.J.c.#",
+      "#.....#..............#.....#",
+      "#####D########D########D####",
+      "#....#.L..#........#.N.#...#",
+      "#....#....W..J..J..W...#.A.#",
+      "#....#....W........W...#.V.#",
+      "###########...E....#########"
+    ]
+  }
+];
+
+/* ============================================================================
+   8. GAME STATE & WORLD BUILDER
+   ============================================================================ */
+const state = {
+  playing: false,
+  paused: false,
+  levelIdx: 0,
+  hp: 200,
+  maxHp: 200,
+  armor: 100,
+  maxArmor: 100,
+  vel: new THREE.Vector3(),
+  yaw: 0,
+  pitch: 0,
+  grounded: false,
+  jumpsLeft: 2,
+  slamming: false,
+  dashCharges: 3,
+  dashCooldown: 0,
+  antiGravity: false,
+  weapon: 0,
+  unlockedWeapons: [true, false, false, false, false, false],
+  fireCooldown: 0,
+  parryTimer: 0,
+  parryCooldown: 0,
+  hitstop: 0,
+  stylePoints: 0,
+  rageTimer: 0,
+  secretNodesActivated: 0,
+  securityUnlocked: false
+};
+
+let worldGroup = new THREE.Group();
+scene.add(worldGroup);
+
+let colliders = [];     // { minX, maxX, minZ, maxZ, solid, mesh, type }
+let windows = [];       // { mesh, minX, maxX, minZ, maxZ, broken }
+let doors = [];         // { mesh, collider, isExit, isSecret, open, targetY }
+let interactables = []; // { pos, type, label, activated, mesh }
+let enemies = [];
+let projectiles = [];
+let coins = [];
+let particles = [];
+let pickups = [];
+let outerSpawns = [];
+let respawnTimer = 0;
+
+const keysDown = {};
+window.addEventListener('keydown', e => {
+  keysDown[e.code] = true;
+  if (!state.playing) return;
+  if (state.paused && (e.code === 'Escape' || e.code === 'KeyE')) {
+    closeTerminal();
+    return;
+  }
+  if (state.paused) return;
+
+  if (e.code === 'Space') handleJump();
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') handleDash();
+  if (e.code === 'KeyC' || e.code === 'ControlLeft') handleSlam();
+  if (e.code === 'KeyF') triggerParry();
+  if (e.code === 'KeyE') tryInteract();
+
+  const num = parseInt(e.key);
+  if (num >= 1 && num <= 6 && state.unlockedWeapons[num - 1]) {
+    switchWeapon(num - 1);
+  }
+});
+window.addEventListener('keyup', e => { keysDown[e.code] = false; });
+
+window.addEventListener('wheel', e => {
+  if (!state.playing || state.paused) return;
+  let next = state.weapon + (e.deltaY > 0 ? 1 : -1);
+  for (let i = 0; i < 6; i++) {
+    const idx = (next + 6) % 6;
+    if (state.unlockedWeapons[idx]) { switchWeapon(idx); break; }
+    next += (e.deltaY > 0 ? 1 : -1);
+  }
+});
+
+canvas.addEventListener('mousedown', e => {
+  if (!state.playing || state.paused) return;
+  if (document.pointerLockElement !== canvas) {
+    canvas.requestPointerLock();
+    return;
+  }
+  if (e.button === 0) firePrimary();
+  if (e.button === 2) fireSecondary();
+});
+window.addEventListener('contextmenu', e => e.preventDefault());
+
+document.addEventListener('mousemove', e => {
+  if (!state.playing || state.paused || document.pointerLockElement !== canvas) return;
+  state.yaw -= e.movementX * 0.0022;
+  state.pitch = Math.max(-Math.PI * 0.47, Math.min(Math.PI * 0.47, state.pitch - e.movementY * 0.0022));
+});
+
+function addStyle(pts, label) {
+  state.stylePoints = Math.min(1000, state.stylePoints + pts);
+  const feed = document.getElementById('style-feed');
+  const lines = feed.innerHTML.split('<br>').slice(0, 2);
+  lines.unshift(`+ ${label}`);
+  feed.innerHTML = lines.join('<br>');
+}
+
+function showBanner(text) {
+  const b = document.getElementById('center-banner');
+  b.textContent = text;
+  b.style.opacity = '1';
+  clearTimeout(b._t);
+  b._t = setTimeout(() => { b.style.opacity = '0'; }, 2400);
+}
+
+function switchWeapon(idx) {
+  state.weapon = idx;
+  weaponMeshes.forEach((m, i) => m.visible = i === idx);
+  document.querySelectorAll('.wep-slot').forEach((el, i) => {
+    el.classList.toggle('active', i === idx);
+  });
+}
+
+function unlockWeapon(idx, name) {
+  if (!state.unlockedWeapons[idx]) {
+    state.unlockedWeapons[idx] = true;
+    document.querySelector(`.wep-slot[data-wep="${idx}"]`).classList.add('unlocked');
+    switchWeapon(idx);
+    showBanner(`WEAPON UNLOCKED: ${name}`);
+    addStyle(150, `ARSENAL EXPANDED: ${name}`);
+  }
+}
+
+/* ============================================================================
+   9. LEVEL LOADER (BUILDS 3D ROOMS, WINDOWS, DOORS, TERMINALS & KEY ENEMIES)
+   ============================================================================ */
+function loadLevel(idx) {
+  state.levelIdx = idx;
+  state.antiGravity = false;
+  state.secretNodesActivated = 0;
+  state.securityUnlocked = false;
+
+  scene.remove(worldGroup);
+  worldGroup = new THREE.Group();
+  scene.add(worldGroup);
+
+  colliders = [];
+  windows = [];
+  doors = [];
+  interactables = [];
+  enemies = [];
+  projectiles = [];
+  coins = [];
+  particles = [];
+  pickups = [];
+  outerSpawns = [];
+
+  const lvl = LEVELS[idx];
+  scene.background = new THREE.Color(lvl.skyTint);
+  const rows = lvl.grid.length;
+  const cols = lvl.grid[0].length;
+
+  const floorGeo = new THREE.BoxGeometry(CELL, 1, CELL);
+  const wallGeo = new THREE.BoxGeometry(CELL, WALL_H, CELL);
+  const glassGeo = new THREE.BoxGeometry(CELL, WALL_H * 0.72, 0.35);
+  const frameGeo = new THREE.BoxGeometry(CELL, WALL_H * 0.14, CELL * 0.45);
+
+  const matWall = new THREE.MeshStandardMaterial({ map: TEX.wall, roughness: 0.65, metalness: 0.25 });
+  const matFloor = new THREE.MeshStandardMaterial({ map: TEX.floor, roughness: 0.75, metalness: 0.2 });
+  const matCeil = new THREE.MeshStandardMaterial({ map: TEX.ceiling, roughness: 0.8 });
+  const matGlass = new THREE.MeshPhysicalMaterial({
+    color: 0x7dd3fc, transparent: true, opacity: 0.32, roughness: 0.1, metalness: 0.1
+  });
+  const matDoor = new THREE.MeshStandardMaterial({ map: TEX.door, roughness: 0.5, metalness: 0.4 });
+  const matSecretDoor = new THREE.MeshStandardMaterial({ map: TEX.secretDoor, roughness: 0.5, metalness: 0.4 });
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const ch = lvl.grid[r][c];
+      const wx = (c - cols / 2) * CELL;
+      const wz = (r - rows / 2) * CELL;
+
+      // Outer space zone (rows 0..2 outside windows) has no ceiling so Jupiter shines down
+      const isSpaceExterior = r <= 1 && (ch === 'O' || ch === '.');
+      if (!isSpaceExterior) {
+        const fl = new THREE.Mesh(floorGeo, matFloor);
+        fl.position.set(wx, -0.5, wz);
+        worldGroup.add(fl);
+
+        const cl = new THREE.Mesh(floorGeo, matCeil);
+        cl.position.set(wx, WALL_H + 0.5, wz);
+        worldGroup.add(cl);
+      }
+
+      if (ch === '#') {
+        const w = new THREE.Mesh(wallGeo, matWall);
+        w.position.set(wx, WALL_H / 2, wz);
+        worldGroup.add(w);
+        colliders.push({ minX: wx - CELL / 2, maxX: wx + CELL / 2, minZ: wz - CELL / 2, maxZ: wz + CELL / 2, solid: true });
+      } else if (ch === 'W') {
+        // Reinforced Jupiter Observation Viewport Window (Breakable by Keys!)
+        const botFrame = new THREE.Mesh(frameGeo, matWall);
+        botFrame.position.set(wx, WALL_H * 0.07, wz);
+        const topFrame = new THREE.Mesh(frameGeo, matWall);
+        topFrame.position.set(wx, WALL_H * 0.93, wz);
+        const glass = new THREE.Mesh(glassGeo, matGlass);
+        glass.position.set(wx, WALL_H * 0.5, wz);
+        worldGroup.add(botFrame, topFrame, glass);
+
+        const col = { minX: wx - CELL / 2, maxX: wx + CELL / 2, minZ: wz - 0.6, maxZ: wz + 0.6, solid: true };
+        colliders.push(col);
+        windows.push({ mesh: glass, collider: col, x: wx, z: wz, broken: false });
+      } else if (ch === 'D' || ch === 'E' || ch === 'V') {
+        const isExit = ch === 'E';
+        const isSecret = ch === 'V';
+        const dMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(CELL * 0.96, WALL_H, 1.1),
+          isSecret ? matSecretDoor : matDoor
+        );
+        dMesh.position.set(wx, WALL_H / 2, wz);
+        worldGroup.add(dMesh);
+        const col = { minX: wx - CELL / 2, maxX: wx + CELL / 2, minZ: wz - 0.7, maxZ: wz + 0.7, solid: true };
+        colliders.push(col);
+        const doorObj = { mesh: dMesh, collider: col, isExit, isSecret, open: false, targetY: WALL_H / 2 };
+        doors.push(doorObj);
+
+        interactables.push({
+          pos: new THREE.Vector3(wx, 2, wz),
+          type: isSecret ? 'secret_door' : (isExit ? 'exit_door' : 'blast_door'),
+          label: isSecret
+            ? 'SECRET VAULT 04 [ACTIVATE 3 HIDDEN NODES TO UNLOCK]'
+            : (isExit ? 'PRESS [E] TO OPEN EXIT AIRLOCK (REQUIRES SECTOR CLEAR)' : 'PRESS [E] TO OPEN BLAST DOOR'),
+          doorRef: doorObj
+        });
+      } else if (ch === 'S') {
+        camera.position.set(wx, 2.2, wz);
+        state.vel.set(0, 0, 0);
+        state.yaw = Math.PI;
+      } else if (ch === 'T' || ch === 'G' || ch === 'L') {
+        // Interactive 3D Station Terminal
+        const ped = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.4, 1.2), matDarkMetal);
+        ped.position.set(wx, 1.2, wz);
+        const screenMat = new THREE.MeshBasicMaterial({
+          color: ch === 'G' ? 0x38bdf8 : (ch === 'T' ? 0xfacc15 : 0xa855f7)
+        });
+        const scr = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.85, 0.12), screenMat);
+        scr.position.set(wx, 2.1, wz + 0.58);
+        scr.rotation.x = -0.25;
+        worldGroup.add(ped, scr);
+
+        interactables.push({
+          pos: new THREE.Vector3(wx, 2, wz),
+          type: ch === 'G' ? 'grav_term' : (ch === 'T' ? 'sec_term' : 'lore_term'),
+          label: ch === 'G'
+            ? 'PRESS [E] TO ACCESS ANTI-GRAVITY TERMINAL'
+            : (ch === 'T' ? 'PRESS [E] TO ACCESS SECURITY OVERRIDE TERMINAL' : 'PRESS [E] TO READ JUPITER 2011 INCIDENT LOG')
+        });
+      } else if (ch === 'N') {
+        // Hidden Secret Node for "Aiden was here" Vault
+        const nodeMesh = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.75, 0),
+          new THREE.MeshStandardMaterial({ color: 0xa855f7, emissive: 0x7e22ce, emissiveIntensity: 1.4 })
+        );
+        nodeMesh.position.set(wx, 2.2, wz);
+        worldGroup.add(nodeMesh);
+        interactables.push({
+          pos: new THREE.Vector3(wx, 2.2, wz),
+          type: 'secret_node',
+          label: 'PRESS [E] TO ACTIVATE ANOMALOUS SECRET NODE',
+          activated: false,
+          mesh: nodeMesh
+        });
+      } else if (ch === 'A') {
+        // Secret Vault "Aiden was here" Plaque + Full Mega-Heal & Armor
+        const plaque = new THREE.Mesh(
+          new THREE.BoxGeometry(5.6, 2.8, 0.3),
+          new THREE.MeshBasicMaterial({ map: TEX.aidenPlaque })
+        );
+        plaque.position.set(wx, 3.2, wz - 3.6);
+        worldGroup.add(plaque);
+
+        pickups.push({
+          pos: new THREE.Vector3(wx, 1.5, wz),
+          type: 'mega',
+          mesh: createPickupMesh(0xa855f7)
+        });
+      } else if ('23456'.includes(ch)) {
+        const wIdx = parseInt(ch) - 1;
+        const wNames = ['FISTS', 'MARKSMAN REVOLVER', 'CORE EJECT SHOTGUN', 'ROTARY NAILGUN', 'PLASMA RAILCANNON', 'ORBITAL ROCKET LAUNCHER'];
+        const ped = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.3, 1.1, 16), matGold);
+        ped.position.set(wx, 0.55, wz);
+        const orb = createPickupMesh(0xffd700);
+        orb.position.set(wx, 2.1, wz);
+        worldGroup.add(ped, orb);
+        pickups.push({ pos: new THREE.Vector3(wx, 2.1, wz), type: 'weapon', wIdx, wName: wNames[wIdx], mesh: orb });
+      } else if (ch === 'O') {
+        outerSpawns.push(new THREE.Vector3(wx, 2.8, wz));
+      } else if ('kbcJ'.includes(ch)) {
+        const mapType = { k: 'scout', b: 'bruiser', c: 'caster', J: 'titan' }[ch];
+        spawnKeyEnemy(mapType, new THREE.Vector3(wx, 2.4, wz));
+      }
+    }
+  }
+
+  // Spawn initial wave of space-breaching Keys outside the Jupiter viewport windows
+  outerSpawns.forEach((sp, i) => {
+    spawnKeyEnemy(i % 2 === 0 ? 'scout' : 'caster', sp.clone());
+  });
+
+  document.getElementById('hud-level-title').textContent = lvl.name;
+  updateHud();
+}
+
+function createPickupMesh(color) {
+  const m = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(0.65, 0),
+    new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.9, wireframe: false })
+  );
+  worldGroup.add(m);
+  return m;
+}
+
+/* ============================================================================
+   10. GOLDEN FACE-KEY ENEMY AI, WINDOW BREACHING & FLING PHYSICS
+   ============================================================================ */
+function spawnKeyEnemy(type, pos) {
+  const specs = {
+    scout:   { hp: 55,  scale: 0.78, speed: 13.5, mass: 0.7,  shootCd: 999, color: 0xffd700 },
+    bruiser: { hp: 165, scale: 1.28, speed: 7.8,  mass: 1.45, shootCd: 999, color: 0xf59e0b },
+    caster:  { hp: 90,  scale: 0.98, speed: 8.5,  mass: 0.95, shootCd: 2.3, color: 0x38bdf8 },
+    titan:   { hp: 380, scale: 1.75, speed: 6.2,  mass: 2.3,  shootCd: 1.8, color: 0xff453a }
+  }[type];
+
+  const mesh = createGoldenKeyMesh(type);
+  mesh.scale.setScalar(specs.scale);
+  mesh.position.copy(pos);
+  worldGroup.add(mesh);
+
+  enemies.push({
+    type,
+    mesh,
+    pos: pos.clone(),
+    vel: new THREE.Vector3(),
+    hp: specs.hp,
+    maxHp: specs.hp,
+    scale: specs.scale,
+    speed: specs.speed,
+    mass: specs.mass,
+    shootTimer: 1.2 + Math.random() * 1.5,
+    shootCd: specs.shootCd,
+    meleeCd: 0,
+    flingTimer: 0,
+    spinVel: new THREE.Vector3()
+  });
+}
+
+function shatterWindow(win) {
+  if (win.broken) return;
+  win.broken = true;
+  win.collider.solid = false;
+  worldGroup.remove(win.mesh);
+  SFX.play('glass');
+  spawnExplosionParticles(new THREE.Vector3(win.x, 4.5, win.z), 0x7dd3fc, 22);
+  showBanner('WARNING: JUPITER VIEWPORT BREACHED!');
+}
+
+function damageEnemy(en, dmg, knockbackVec, sourceName) {
+  en.hp -= dmg;
+  if (knockbackVec) {
+    en.vel.addScaledVector(knockbackVec, 1 / en.mass);
+    en.flingTimer = 0.75;
+    en.spinVel.set((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14);
+  }
+  spawnExplosionParticles(en.pos, 0xffd700, 8);
+
+  if (en.hp <= 0) {
+    worldGroup.remove(en.mesh);
+    enemies = enemies.filter(e => e !== en);
+    SFX.play('explosion');
+    spawnExplosionParticles(en.pos, 0xffbe3b, 24);
+    addStyle(en.type === 'titan' ? 250 : 90, `${sourceName} // ${en.type.toUpperCase()} KEY SHATTERED`);
+
+    // Blood/Gold siphon heal when close to CaseOh (ULTRAKILL mechanic)
+    if (en.pos.distanceTo(camera.position) < 12) {
+      state.hp = Math.min(state.maxHp, state.hp + 22);
+      addStyle(60, 'GOLD SIPHON HEAL +22');
+    }
+
+    // Drop health/armor shard
+    const shard = createPickupMesh(Math.random() < 0.6 ? 0xff453a : 0x38bdf8);
+    shard.position.copy(en.pos);
+    pickups.push({ pos: en.pos.clone(), type: Math.random() < 0.6 ? 'hp' : 'armor', mesh: shard });
+  }
+}
+
+/* ============================================================================
+   11. MOVEMENT, SEISMIC SLAM, FEEDBACKER PARRY & 6 WEAPON MECHANICS
+   ============================================================================ */
+function handleJump() {
+  if (state.grounded || state.jumpsLeft > 0 || state.antiGravity) {
+    state.vel.y = state.antiGravity ? 14 : 13.5;
+    state.grounded = false;
+    state.jumpsLeft = Math.max(0, state.jumpsLeft - 1);
+    state.slamming = false;
+  }
+}
+
+function handleDash() {
+  if (state.dashCharges <= 0) return;
+  state.dashCharges--;
+  const fwd = new THREE.Vector3(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
+  const right = new THREE.Vector3(Math.cos(state.yaw), 0, -Math.sin(state.yaw));
+  const dir = new THREE.Vector3();
+  if (keysDown['KeyW']) dir.add(fwd);
+  if (keysDown['KeyS']) dir.sub(fwd);
+  if (keysDown['KeyD']) dir.add(right);
+  if (keysDown['KeyA']) dir.sub(right);
+  if (dir.lengthSq() === 0) dir.copy(fwd);
+  dir.normalize();
+  state.vel.x = dir.x * 36;
+  state.vel.z = dir.z * 36;
+  addStyle(25, 'TITAN DASH');
+}
+
+function handleSlam() {
+  if (!state.grounded && !state.slamming) {
+    state.slamming = true;
+    state.vel.y = -44;
+  }
+}
+
+function triggerParry() {
+  if (state.parryCooldown > 0) return;
+  state.parryTimer = 0.28;
+  state.parryCooldown = 0.65;
+  leftArm.position.z = -0.95;
+
+  // Check incoming enemy projectiles for ULTRAKILL Feedbacker Parry!
+  let parriedAny = false;
+  projectiles.forEach(p => {
+    if (p.fromEnemy && p.pos.distanceTo(camera.position) < 5.5) {
+      p.fromEnemy = false;
+      const aimDir = getAimDir();
+      p.vel.copy(aimDir).multiplyScalar(68);
+      p.dmg = 180;
+      parriedAny = true;
+    }
+  });
+
+  // Also punch nearby enemies & coins
+  const aimDir = getAimDir();
+  enemies.forEach(en => {
+    if (en.pos.distanceTo(camera.position) < 4.5) {
+      damageEnemy(en, 75, aimDir.clone().multiplyScalar(42).add(new THREE.Vector3(0, 14, 0)), 'FEEDBACKER PUNCH');
+      parriedAny = true;
+    }
+  });
+
+  coins.forEach(c => {
+    if (c.pos.distanceTo(camera.position) < 4.5) {
+      ricochetFromCoin(c);
+      parriedAny = true;
+    }
+  });
+
+  if (parriedAny) {
+    SFX.play('parry');
+    state.hitstop = 0.065;
+    state.hp = Math.min(state.maxHp, state.hp + 35);
+    const pf = document.getElementById('parry-flash');
+    pf.style.opacity = '1';
+    setTimeout(() => pf.style.opacity = '0', 140);
+    addStyle(180, 'FEEDBACKER PARRY // +35 HP');
+  }
+}
+
+function getAimDir() {
+  const dir = new THREE.Vector3(0, 0, -1);
+  dir.applyEuler(new THREE.Euler(state.pitch, state.yaw, 0, 'YXZ'));
+  return dir.normalize();
+}
+
+function triggerMuzzleRecoil(kickZ = 0.16, lightColor = 0xffbe3b) {
+  rightArm.position.z = -0.55 + kickZ;
+  rightArm.rotation.x = 0.18;
+  muzzleLight.color.setHex(lightColor);
+  muzzleLight.intensity = 6;
+  const ch = document.getElementById('crosshair');
+  ch.classList.add('hit');
+  setTimeout(() => ch.classList.remove('hit'), 80);
+}
+
+function firePrimary() {
+  if (state.fireCooldown > 0) return;
+  const dir = getAimDir();
+  const origin = camera.position.clone();
+
+  if (state.weapon === 0) {
+    // Heavy Titan Fists
+    state.fireCooldown = 0.35;
+    triggerMuzzleRecoil(-0.32, 0xffd700);
+    SFX.play('slam');
+    enemies.forEach(en => {
+      if (en.pos.distanceTo(origin) < 4.8) {
+        damageEnemy(en, 65, dir.clone().multiplyScalar(38).add(new THREE.Vector3(0, 12, 0)), 'HEAVY HAYMAKER');
+      }
+    });
+  } else if (state.weapon === 1) {
+    // Marksman Revolver (Hitscan + Coin Ricochet!)
+    state.fireCooldown = 0.32;
+    triggerMuzzleRecoil(0.18, 0xffd700);
+    SFX.play('revolver');
+    performHitscan(origin, dir, 62, 24, 'MARKSMAN HEADSHOT', true);
+  } else if (state.weapon === 2) {
+    // Core Eject Shotgun (10-pellet spread)
+    state.fireCooldown = 0.68;
+    triggerMuzzleRecoil(0.28, 0xff9f0a);
+    SFX.play('shotgun');
+    for (let i = 0; i < 10; i++) {
+      const spread = dir.clone().add(new THREE.Vector3(
+        (Math.random() - 0.5) * 0.14,
+        (Math.random() - 0.5) * 0.14,
+        (Math.random() - 0.5) * 0.14
+      )).normalize();
+      performHitscan(origin, spread, 16, 18, 'BUCKSHOT BLAST', false);
+    }
+  } else if (state.weapon === 3) {
+    // Rotary Nailgun
+    state.fireCooldown = 0.085;
+    triggerMuzzleRecoil(0.07, 0xfacc15);
+    SFX.play('nail');
+    const spread = dir.clone().add(new THREE.Vector3(
+      (Math.random() - 0.5) * 0.05, (Math.random() - 0.5) * 0.05, (Math.random() - 0.5) * 0.05
+    )).normalize();
+    spawnProjectile(origin.clone().addScaledVector(dir, 1.1), spread.multiplyScalar(68), 14, false, 0xffd700, 0.12, false);
+  } else if (state.weapon === 4) {
+    // Piercing Jupiter Plasma Railcannon
+    state.fireCooldown = 1.15;
+    triggerMuzzleRecoil(0.35, 0x38bdf8);
+    SFX.play('rail');
+    performRailPiercing(origin, dir);
+  } else if (state.weapon === 5) {
+    // Orbital Rocket Launcher
+    state.fireCooldown = 0.78;
+    triggerMuzzleRecoil(0.3, 0xff453a);
+    SFX.play('rocket');
+    spawnProjectile(origin.clone().addScaledVector(dir, 1.2), dir.multiplyScalar(42), 115, false, 0xff453a, 0.34, true);
+  }
+}
+
+function fireSecondary() {
+  const dir = getAimDir();
+  const origin = camera.position.clone();
+
+  if (state.weapon === 1) {
+    // ULTRAKILL Marksman Gold Coin Toss!
+    SFX.play('coin');
+    const cMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.07, 16), matGold);
+    cMesh.position.copy(origin).addScaledVector(dir, 0.9);
+    worldGroup.add(cMesh);
+    const cVel = dir.clone().multiplyScalar(17).add(new THREE.Vector3(0, 11.5, 0)).addScaledVector(state.vel, 0.45);
+    coins.push({ mesh: cMesh, pos: cMesh.position, vel: cVel, life: 4.0 });
+    addStyle(20, 'MARKSMAN COIN TOSSED');
+  } else if (state.weapon === 2) {
+    // Shotgun Core Eject Grenade
+    if (state.fireCooldown > 0) return;
+    state.fireCooldown = 0.85;
+    SFX.play('shotgun');
+    const cVel = dir.clone().multiplyScalar(28).add(new THREE.Vector3(0, 7, 0));
+    spawnProjectile(origin.clone().addScaledVector(dir, 1.1), cVel, 95, false, 0x38bdf8, 0.28, true, true);
+  } else {
+    triggerParry();
+  }
+}
+
+function ricochetFromCoin(coin) {
+  worldGroup.remove(coin.mesh);
+  coins = coins.filter(c => c !== coin);
+  SFX.play('parry');
+
+  // Chain to another coin if present, otherwise auto-lock nearest enemy!
+  let targetPos = null;
+  if (coins.length > 0) {
+    targetPos = coins[0].pos.clone();
+    drawBeam(coin.pos, targetPos, 0xffd700);
+    ricochetFromCoin(coins[0]);
+    return;
+  }
+
+  let best = null, bestDist = 999;
+  enemies.forEach(en => {
+    const d = en.pos.distanceTo(coin.pos);
+    if (d < bestDist) { bestDist = d; best = en; }
+  });
+
+  if (best) {
+    drawBeam(coin.pos, best.pos, 0xffd700);
+    damageEnemy(best, 145, new THREE.Vector3(0, 18, 0), '+RICOSHOT x2');
+  }
+}
+
+function performHitscan(origin, dir, dmg, knock, label, canHitCoin) {
+  // Check coin hit first
+  if (canHitCoin) {
+    for (const c of coins) {
+      const toC = c.pos.clone().sub(origin);
+      const proj = toC.dot(dir);
+      if (proj > 0 && proj < 60) {
+        const perp = toC.sub(dir.clone().multiplyScalar(proj)).length();
+        if (perp < 1.15) {
+          ricochetFromCoin(c);
+          return;
+        }
+      }
+    }
+  }
+
+  let closest = null, bestT = 95;
+  enemies.forEach(en => {
+    const toE = en.pos.clone().sub(origin);
+    const proj = toE.dot(dir);
+    if (proj > 0 && proj < bestT) {
+      const perp = toE.sub(dir.clone().multiplyScalar(proj)).length();
+      if (perp < 1.55 * en.scale) {
+        bestT = proj;
+        closest = en;
+      }
+    }
+  });
+
+  const endPt = origin.clone().addScaledVector(dir, closest ? bestT : 45);
+  drawBeam(origin.clone().addScaledVector(dir, 1.0), endPt, 0xffbe3b);
+  if (closest) {
+    damageEnemy(closest, dmg, dir.clone().multiplyScalar(knock).add(new THREE.Vector3(0, 7, 0)), label);
+  }
+}
+
+function performRailPiercing(origin, dir) {
+  const endPt = origin.clone().addScaledVector(dir, 90);
+  drawBeam(origin.clone().addScaledVector(dir, 1.0), endPt, 0x38bdf8);
+  [...enemies].forEach(en => {
+    const toE = en.pos.clone().sub(origin);
+    const proj = toE.dot(dir);
+    if (proj > 0 && proj < 90) {
+      const perp = toE.sub(dir.clone().multiplyScalar(proj)).length();
+      if (perp < 1.9 * en.scale) {
+        damageEnemy(en, 210, dir.clone().multiplyScalar(48).add(new THREE.Vector3(0, 15, 0)), 'JUPITER RAIL PIERCE');
+      }
+    }
+  });
+}
+
+function drawBeam(p1, p2, color) {
+  const geo = new THREE.BufferGeometry().setFromPoints([p1, p2]);
+  const mat = new THREE.LineBasicMaterial({ color });
+  const line = new THREE.Line(geo, mat);
+  worldGroup.add(line);
+  setTimeout(() => worldGroup.remove(line), 85);
+}
+
+function spawnProjectile(pos, vel, dmg, fromEnemy, color, radius, explosive = false, gravity = false) {
+  const mesh = new THREE.Mesh(
+    new THREE.SphereGeometry(radius, 10, 10),
+    new THREE.MeshBasicMaterial({ color })
+  );
+  mesh.position.copy(pos);
+  worldGroup.add(mesh);
+  projectiles.push({ mesh, pos: mesh.position, vel, dmg, fromEnemy, explosive, gravity, life: 4.5 });
+}
+
+function triggerExplosion(pos, radius, maxDmg) {
+  SFX.play('explosion');
+  spawnExplosionParticles(pos, 0xff6b35, 32);
+  [...enemies].forEach(en => {
+    const d = en.pos.distanceTo(pos);
+    if (d < radius) {
+      const falloff = 1 - d / radius;
+      const push = en.pos.clone().sub(pos).normalize().multiplyScalar(46 * falloff).add(new THREE.Vector3(0, 18 * falloff, 0));
+      damageEnemy(en, Math.round(maxDmg * falloff), push, 'ORBITAL DETONATION');
+    }
+  });
+}
+
+function spawnExplosionParticles(pos, color, count) {
+  for (let i = 0; i < count; i++) {
+    const m = new THREE.Mesh(
+      new THREE.BoxGeometry(0.24, 0.24, 0.24),
+      new THREE.MeshBasicMaterial({ color })
+    );
+    m.position.copy(pos);
+    worldGroup.add(m);
+    particles.push({
+      mesh: m,
+      vel: new THREE.Vector3((Math.random() - 0.5) * 22, Math.random() * 16, (Math.random() - 0.5) * 22),
+      life: 0.55 + Math.random() * 0.35
+    });
+  }
+}
+
+/* ============================================================================
+   12. TERMINALS, DOORS & SECRET "AIDEN WAS HERE" VAULT INTERACTION
+   ============================================================================ */
+function tryInteract() {
+  let nearest = null, bestDist = 6.2;
+  interactables.forEach(it => {
+    const d = it.pos.distanceTo(camera.position);
+    if (d < bestDist) { bestDist = d; nearest = it; }
+  });
+  if (!nearest) return;
+
+  if (nearest.type === 'blast_door') {
+    if (!nearest.doorRef.open) {
+      nearest.doorRef.open = true;
+      nearest.doorRef.collider.solid = false;
+      SFX.play('door');
+      showBanner('BLAST DOOR UNLOCKED');
+    }
+  } else if (nearest.type === 'exit_door') {
+    if (enemies.length > 0 && !state.securityUnlocked) {
+      showBanner(`LOCKED: PURGE ALL ${enemies.length} KEYS OR OVERRIDE AT TERMINAL`);
+      return;
+    }
+    nearest.doorRef.open = true;
+    nearest.doorRef.collider.solid = false;
+    SFX.play('door');
+    if (state.levelIdx + 1 < LEVELS.length) {
+      showBanner(`ADVANCING TO ${LEVELS[state.levelIdx + 1].name}`);
+      setTimeout(() => loadLevel(state.levelIdx + 1), 1100);
+    } else {
+      endGame(true);
+    }
+  } else if (nearest.type === 'secret_node') {
+    if (!nearest.activated) {
+      nearest.activated = true;
+      nearest.mesh.material.color.setHex(0xffd700);
+      nearest.mesh.material.emissive.setHex(0xffa500);
+      state.secretNodesActivated++;
+      SFX.play('parry');
+      addStyle(150, `SECRET NODE ${state.secretNodesActivated}/3 ACTIVATED`);
+      if (state.secretNodesActivated >= 3) {
+        doors.forEach(d => {
+          if (d.isSecret) {
+            d.open = true;
+            d.collider.solid = false;
+          }
+        });
+        showBanner('EASTER EGG VAULT 04 UNLOCKED: "Aiden was here"!');
+      } else {
+        showBanner(`SECRET NODE ${state.secretNodesActivated}/3 ACTIVATED`);
+      }
+    }
+  } else if (nearest.type === 'grav_term') {
+    openTerminal(
+      'JOVIAN GRAVITY COMPENSATOR // TERMINAL',
+      `Current Gravity Field: ${state.antiGravity ? '0.28G LOW-ORBIT ANTI-GRAVITY' : '1.00G ARTIFICIAL DECK GRAVITY'}
+
+Toggling Anti-Gravity lets CaseOh launch across multi-tier arenas and float above Golden Key swarms.`,
+      [
+        {
+          label: state.antiGravity ? 'RESTORE 1.00G GRAVITY' : 'ACTIVATE ANTI-GRAVITY MODE',
+          action: () => {
+            state.antiGravity = !state.antiGravity;
+            SFX.play('parry');
+            showBanner(state.antiGravity ? 'ANTI-GRAVITY MODE ENGAGED!' : 'STANDARD 1.00G RESTORED');
+            closeTerminal();
+          }
+        },
+        { label: 'EXIT TERMINAL', action: closeTerminal }
+      ]
+    );
+  } else if (nearest.type === 'sec_term') {
+    openTerminal(
+      'SECURITY BULKHEAD OVERRIDE // TERMINAL',
+      `Station Alert: Golden Face-Key entities have breached outer Jupiter windows.
+
+Executing Override unlocks all internal sector blast doors and overrides Exit Airlock interlocks.`,
+      [
+        {
+          label: 'UNLOCK ALL SECTOR & EXIT DOORS',
+          action: () => {
+            state.securityUnlocked = true;
+            doors.forEach(d => {
+              if (!d.isSecret) { d.open = true; d.collider.solid = false; }
+            });
+            SFX.play('door');
+            showBanner('ALL SECTOR BLAST DOORS OVERRIDDEN');
+            closeTerminal();
+          }
+        },
+        { label: 'EXIT TERMINAL', action: closeTerminal }
+      ]
+    );
+  } else if (nearest.type === 'lore_term') {
+    openTerminal(
+      'INCIDENT ARCHIVE // JUPITER 2011 LOG',
+      `DATE: NOVEMBER 17, 2011 — ORBITAL RESEARCH DOCK
+
+"At 04:12 UTC, sentient brass-gold key anomalies emerged from Jupiter's upper magnetosphere and shattered Observation Viewport 4. Heavy Operative CASEOH ('Queso') was deployed to seal the breach. Rumor has it 3 concealed nodes in every sector unlock Vault 04..."`,
+      [{ label: 'CLOSE ARCHIVE', action: closeTerminal }]
+    );
+  }
+}
+
+function openTerminal(title, body, buttons) {
+  state.paused = true;
+  document.exitPointerLock();
+  document.getElementById('term-title').textContent = title;
+  document.getElementById('term-body').textContent = body;
+  const act = document.getElementById('term-actions');
+  act.innerHTML = '';
+  buttons.forEach(b => {
+    const btn = document.createElement('button');
+    btn.className = 'term-btn';
+    btn.textContent = b.label;
+    btn.onclick = b.action;
+    act.appendChild(btn);
+  });
+  document.getElementById('terminal-modal').style.display = 'flex';
+}
+
+function closeTerminal() {
+  state.paused = false;
+  document.getElementById('terminal-modal').style.display = 'none';
+  canvas.requestPointerLock();
+}
+
+/* ============================================================================
+   13. COLLISION, PHYSICS & MAIN SIMULATION LOOP
+   ============================================================================ */
+function resolveCircleColliders(pos, radius) {
+  for (const c of colliders) {
+    if (!c.solid) continue;
+    const closestX = Math.max(c.minX, Math.min(pos.x, c.maxX));
+    const closestZ = Math.max(c.minZ, Math.min(pos.z, c.maxZ));
+    const dx = pos.x - closestX;
+    const dz = pos.z - closestZ;
+    const distSq = dx * dx + dz * dz;
+    if (distSq < radius * radius) {
+      const dist = Math.sqrt(distSq) || 0.001;
+      const overlap = radius - dist;
+      pos.x += (dx / dist) * overlap;
+      pos.z += (dz / dist) * overlap;
+    }
+  }
+}
+
+function damagePlayer(amount) {
+  if (state.parryTimer > 0) return;
+  let dmg = amount;
+  if (state.armor > 0) {
+    const absorbed = Math.min(state.armor, Math.ceil(dmg * 0.6));
+    state.armor -= absorbed;
+    dmg -= absorbed;
+  }
+  state.hp = Math.max(0, state.hp - dmg);
+  state.rageTimer = 1.2;
+  const df = document.getElementById('damage-flash');
+  df.style.opacity = '1';
+  setTimeout(() => df.style.opacity = '0', 110);
+  if (state.hp <= 0) endGame(false);
+}
+
+function endGame(victory) {
+  state.playing = false;
+  document.exitPointerLock();
+  document.getElementById('hud').style.display = 'none';
+  document.getElementById('end-screen').style.display = 'flex';
+  document.getElementById('end-super').textContent = victory ? 'JUPITER 2011 INCIDENT RESOLVED' : 'CRITICAL HULL BREACH';
+  document.getElementById('end-title').textContent = victory ? 'CASEOH CONQUERED JUPITER!' : 'QUESO HAS FALLEN';
+  document.getElementById('end-desc').textContent = victory
+    ? 'All 5 massive sectors purged and the Golden Key invasion halted.'
+    : 'The Golden Face-Keys overwhelmed the Jovian station.';
+}
+
+let lastTime = performance.now();
+function animate(now) {
+  requestAnimationFrame(animate);
+  const rawDt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+
+  // Rotate Planet Jupiter & Moon Io continuously
+  jupiterMesh.rotation.y += rawDt * 0.025;
+  ioMoon.position.x = 220 + Math.cos(now * 0.00018) * 165;
+  ioMoon.position.z = -260 + Math.sin(now * 0.00018) * 165;
+
+  if (!state.playing || state.paused) {
+    renderer.render(scene, camera);
+    return;
+  }
+
+  if (state.hitstop > 0) {
+    state.hitstop -= rawDt;
+    renderer.render(scene, camera);
+    return;
+  }
+
+  const dt = rawDt;
+
+  // Cooldowns & Style decay
+  state.fireCooldown = Math.max(0, state.fireCooldown - dt);
+  state.parryTimer = Math.max(0, state.parryTimer - dt);
+  state.parryCooldown = Math.max(0, state.parryCooldown - dt);
+  state.rageTimer = Math.max(0, state.rageTimer - dt);
+  state.stylePoints = Math.max(0, state.stylePoints - dt * 18);
+
+  if (state.dashCharges < 3) {
+    state.dashCooldown += dt;
+    if (state.dashCooldown >= 1.35) { state.dashCharges++; state.dashCooldown = 0; }
+  }
+
+  // Player Movement (DOOM/ULTRAKILL high-speed momentum)
+  const fwd = new THREE.Vector3(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
+  const right = new THREE.Vector3(Math.cos(state.yaw), 0, -Math.sin(state.yaw));
+  const wish = new THREE.Vector3();
+  if (keysDown['KeyW']) wish.add(fwd);
+  if (keysDown['KeyS']) wish.sub(fwd);
+  if (keysDown['KeyD']) wish.add(right);
+  if (keysDown['KeyA']) wish.sub(right);
+  if (wish.lengthSq() > 0) wish.normalize();
+
+  const moveSpeed = 19.5;
+  const accel = state.grounded ? 14 : 6;
+  state.vel.x = THREE.MathUtils.lerp(state.vel.x, wish.x * moveSpeed, Math.min(1, accel * dt));
+  state.vel.z = THREE.MathUtils.lerp(state.vel.z, wish.z * moveSpeed, Math.min(1, accel * dt));
+
+  const grav = state.antiGravity ? -9.5 : -34;
+  state.vel.y += grav * dt;
+
+  camera.position.addScaledVector(state.vel, dt);
+  resolveCircleColliders(camera.position, 1.05);
+
+  // Floor & Ceiling bounds
+  if (camera.position.y <= 2.2) {
+    if (state.slamming) {
+      // CASEOH SEISMIC SLAM SHOCKWAVE!
+      state.slamming = false;
+      SFX.play('slam');
+      spawnExplosionParticles(new THREE.Vector3(camera.position.x, 0.3, camera.position.z), 0xffbe3b, 28);
+      addStyle(140, 'CASEOH SEISMIC SLAM!');
+      enemies.forEach(en => {
+        const d = en.pos.distanceTo(camera.position);
+        if (d < 13) {
+          const launch = en.pos.clone().sub(camera.position).normalize().multiplyScalar(32).add(new THREE.Vector3(0, 34, 0));
+          damageEnemy(en, 85, launch, 'SEISMIC LAUNCH');
+        }
+      });
+    }
+    camera.position.y = 2.2;
+    state.vel.y = 0;
+    state.grounded = true;
+    state.jumpsLeft = 2;
+  }
+  if (camera.position.y > WALL_H - 0.8) {
+    camera.position.y = WALL_H - 0.8;
+    state.vel.y = Math.min(0, state.vel.y);
+  }
+
+  camera.rotation.order = 'YXZ';
+  camera.rotation.y = state.yaw;
+  camera.rotation.x = state.pitch;
+
+  // Viewmodel Bobbing & Spring Recovery
+  const speedHoriz = Math.hypot(state.vel.x, state.vel.z);
+  const bob = state.grounded ? Math.sin(now * 0.012) * Math.min(1, speedHoriz / 15) * 0.025 : 0;
+  rightArm.position.y = THREE.MathUtils.lerp(rightArm.position.y, -0.34 + bob, 14 * dt);
+  rightArm.position.z = THREE.MathUtils.lerp(rightArm.position.z, -0.55, 14 * dt);
+  rightArm.rotation.x = THREE.MathUtils.lerp(rightArm.rotation.x, 0, 14 * dt);
+  leftArm.position.z = THREE.MathUtils.lerp(leftArm.position.z, -0.55, 14 * dt);
+  muzzleLight.intensity = THREE.MathUtils.lerp(muzzleLight.intensity, 0, 18 * dt);
+  if (weaponMeshes[3]?.userData.rotor) weaponMeshes[3].userData.rotor.rotation.z += dt * 14;
+
+  // Doors Smooth Slide Animation
+  doors.forEach(d => {
+    const goal = d.open ? WALL_H * 1.42 : WALL_H / 2;
+    d.mesh.position.y = THREE.MathUtils.lerp(d.mesh.position.y, goal, 5 * dt);
+  });
+
+  // Space Reinforcement Wave Spawner (Keys fly in from outside Jupiter windows!)
+  respawnTimer += dt;
+  if (respawnTimer > 11 && enemies.length < 10 && outerSpawns.length > 0) {
+    respawnTimer = 0;
+    const sp = outerSpawns[Math.floor(Math.random() * outerSpawns.length)];
+    spawnKeyEnemy(Math.random() < 0.5 ? 'scout' : 'caster', sp.clone());
+  }
+
+  // Update Golden Face-Key Enemies
+  enemies.forEach(en => {
+    const toPlayer = camera.position.clone().sub(en.pos);
+    const flatToPlayer = new THREE.Vector3(toPlayer.x, 0, toPlayer.z);
+    const dist = flatToPlayer.length() || 0.01;
+    flatToPlayer.normalize();
+
+    // Check if enemy is trying to breach a Jupiter viewport window!
+    windows.forEach(w => {
+      if (!w.broken && Math.abs(en.pos.x - w.x) < CELL * 0.55 && Math.abs(en.pos.z - w.z) < 2.4) {
+        shatterWindow(w);
+      }
+    });
+
+    if (en.flingTimer > 0) {
+      en.flingTimer -= dt;
+      en.vel.y -= 28 * dt;
+      en.mesh.rotation.x += en.spinVel.x * dt;
+      en.mesh.rotation.z += en.spinVel.z * dt;
+    } else {
+      en.mesh.rotation.x = THREE.MathUtils.lerp(en.mesh.rotation.x, 0, 8 * dt);
+      en.mesh.rotation.z = THREE.MathUtils.lerp(en.mesh.rotation.z, 0, 8 * dt);
+      en.mesh.rotation.y = Math.atan2(toPlayer.x, toPlayer.z);
+
+      const desiredDist = en.type === 'caster' ? 16 : 2.2;
+      const moveFactor = dist > desiredDist ? 1 : (en.type === 'caster' && dist < 10 ? -0.6 : 0);
+      en.vel.x = THREE.MathUtils.lerp(en.vel.x, flatToPlayer.x * en.speed * moveFactor, 5 * dt);
+      en.vel.z = THREE.MathUtils.lerp(en.vel.z, flatToPlayer.z * en.speed * moveFactor, 5 * dt);
+
+      const hoverY = (en.type === 'titan' ? 3.2 : 2.3) + Math.sin(now * 0.005 + en.pos.x) * 0.35;
+      en.vel.y = (hoverY - en.pos.y) * 5;
+    }
+
+    en.pos.addScaledVector(en.vel, dt);
+    if (en.pos.y < 1.6) { en.pos.y = 1.6; en.vel.y = Math.abs(en.vel.y) * 0.4; }
+    if (en.pos.y > WALL_H - 1.2) { en.pos.y = WALL_H - 1.2; en.vel.y = -Math.abs(en.vel.y) * 0.5; }
+    resolveCircleColliders(en.pos, 0.95 * en.scale);
+    en.mesh.position.copy(en.pos);
+
+    if (en.mesh.userData.orb) en.mesh.userData.orb.rotation.y += dt * 4;
+
+    // Melee Bite Attack
+    en.meleeCd = Math.max(0, en.meleeCd - dt);
+    if (dist < 2.8 * en.scale && en.meleeCd <= 0) {
+      en.meleeCd = 1.1;
+      damagePlayer(en.type === 'titan' ? 32 : 16);
+    }
+
+    // Ranged Golden Keyhole Bolt (Caster & Titan)
+    if (en.shootCd < 100 && dist < 48) {
+      en.shootTimer -= dt;
+      if (en.shootTimer <= 0) {
+        en.shootTimer = en.shootCd;
+        const aim = camera.position.clone().sub(en.pos).normalize();
+        spawnProjectile(en.pos.clone().addScaledVector(aim, 1.4), aim.multiplyScalar(26), 18, true, 0xffd700, 0.28, false);
+      }
+    }
+  });
+
+  // Update Projectiles
+  for (let i = projectiles.length - 1; i >= 0; i--) {
+    const p = projectiles[i];
+    p.life -= dt;
+    if (p.gravity) p.vel.y -= 24 * dt;
+    p.pos.addScaledVector(p.vel, dt);
+
+    let hit = p.life <= 0 || p.pos.y <= 0.1 || p.pos.y >= WALL_H;
+    for (const c of colliders) {
+      if (c.solid && p.pos.x > c.minX && p.pos.x < c.maxX && p.pos.z > c.minZ && p.pos.z < c.maxZ) {
+        hit = true; break;
+      }
+    }
+
+    if (p.fromEnemy) {
+      if (p.pos.distanceTo(camera.position) < 1.35) {
+        damagePlayer(p.dmg);
+        hit = true;
+      }
+    } else {
+      for (const en of enemies) {
+        if (p.pos.distanceTo(en.pos) < 1.55 * en.scale) {
+          if (!p.explosive) {
+            damageEnemy(en, p.dmg, p.vel.clone().normalize().multiplyScalar(14), 'PROJECTILE HIT');
+          }
+          hit = true;
+          break;
+        }
+      }
+    }
+
+    if (hit) {
+      if (p.explosive) triggerExplosion(p.pos, 9.5, p.dmg);
+      worldGroup.remove(p.mesh);
+      projectiles.splice(i, 1);
+    }
+  }
+
+  // Update Marksman Coins
+  for (let i = coins.length - 1; i >= 0; i--) {
+    const c = coins[i];
+    c.life -= dt;
+    c.vel.y -= 26 * dt;
+    c.pos.addScaledVector(c.vel, dt);
+    c.mesh.rotation.y += dt * 14;
+    if (c.life <= 0 || c.pos.y < 0.2) {
+      worldGroup.remove(c.mesh);
+      coins.splice(i, 1);
+    }
+  }
+
+  // Update Pickups & Weapons
+  for (let i = pickups.length - 1; i >= 0; i--) {
+    const pk = pickups[i];
+    pk.mesh.rotation.y += dt * 2.5;
+    if (pk.pos.distanceTo(camera.position) < 2.6) {
+      if (pk.type === 'weapon') {
+        unlockWeapon(pk.wIdx, pk.wName);
+      } else if (pk.type === 'hp') {
+        state.hp = Math.min(state.maxHp, state.hp + 25);
+      } else if (pk.type === 'armor') {
+        state.armor = Math.min(state.maxArmor, state.armor + 25);
+      } else if (pk.type === 'mega') {
+        state.hp = state.maxHp;
+        state.armor = state.maxArmor;
+        showBanner('VAULT 04 BLESSING: FULL HEALTH & TITAN ARMOR!');
+      }
+      SFX.play('coin');
+      worldGroup.remove(pk.mesh);
+      pickups.splice(i, 1);
+    }
+  }
+
+  // Update Particles
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const pt = particles[i];
+    pt.life -= dt;
+    pt.vel.y -= 24 * dt;
+    pt.mesh.position.addScaledVector(pt.vel, dt);
+    if (pt.life <= 0) {
+      worldGroup.remove(pt.mesh);
+      particles.splice(i, 1);
+    }
+  }
+
+  updateHud();
+  renderer.render(scene, camera);
+}
+
+/* ============================================================================
+   14. HUD, MINIMAP & START/RESTART WIRING
+   ============================================================================ */
+function updateHud() {
+  document.getElementById('hud-hp').textContent = Math.ceil(state.hp);
+  document.getElementById('hud-armor').textContent = Math.ceil(state.armor);
+  document.getElementById('bar-hp').style.width = `${(state.hp / state.maxHp) * 100}%`;
+  document.getElementById('bar-armor').style.width = `${(state.armor / state.maxArmor) * 100}%`;
+  document.getElementById('bar-dash').style.width = `${(state.dashCharges / 3) * 100}%`;
+
+  const rem = enemies.length;
+  document.getElementById('hud-enemies').textContent = `KEYS REMAINING: ${rem}`;
+  document.getElementById('hud-objective').textContent = (rem === 0 || state.securityUnlocked)
+    ? 'EXIT AIRLOCK UNLOCKED — REACH THE FINAL DOOR!'
+    : 'Purge Golden Keys, Unlock Blast Doors & Explore Terminals';
+
+  const gBadge = document.getElementById('hud-gravity');
+  gBadge.textContent = state.antiGravity ? 'GRAVITY: 0.28G ANTI-GRAVITY' : 'GRAVITY: 1.00G STANDARD';
+  gBadge.classList.toggle('active-grav', state.antiGravity);
+
+  document.getElementById('hud-secret').textContent = `SECRET NODES: ${state.secretNodesActivated}/3`;
+
+  // Style Rank
+  const ranks = [
+    [0, 'DESTRUCTIVE', '#94a3b8'],
+    [150, 'CHAOTIC', '#38bdf8'],
+    [320, 'BRUTAL', '#facc15'],
+    [520, 'ANARCHIC', '#ff9f0a'],
+    [720, 'SUPREME CASEOH', '#ff453a'],
+    [880, 'ULTRAQUESO', '#ffd700']
+  ];
+  let curRank = ranks[0];
+  for (const r of ranks) if (state.stylePoints >= r[0]) curRank = r;
+  const rEl = document.getElementById('style-rank');
+  rEl.textContent = curRank[1];
+  rEl.style.color = curRank[2];
+  document.getElementById('style-bar').style.width = `${(state.stylePoints / 1000) * 100}%`;
+
+  // Interact Prompt
+  let promptText = '';
+  for (const it of interactables) {
+    if (it.pos.distanceTo(camera.position) < 6.2) { promptText = it.label; break; }
+  }
+  const pEl = document.getElementById('interact-prompt');
+  pEl.style.display = promptText ? 'block' : 'none';
+  if (promptText) pEl.textContent = promptText;
+
+  drawCaseOhMugshot(state.hp, state.rageTimer);
+  drawMinimap();
+}
+
+function drawMinimap() {
+  const mc = document.getElementById('minimap');
+  const ctx = mc.getContext('2d');
+  ctx.fillStyle = '#050811';
+  ctx.fillRect(0, 0, mc.width, mc.height);
+
+  const lvl = LEVELS[state.levelIdx];
+  const rows = lvl.grid.length, cols = lvl.grid[0].length;
+  const scale = Math.min(mc.width / cols, mc.height / rows);
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const ch = lvl.grid[r][c];
+      if (ch === '#') { ctx.fillStyle = '#334155'; ctx.fillRect(c * scale, r * scale, scale, scale); }
+      else if (ch === 'W') { ctx.fillStyle = '#38bdf8'; ctx.fillRect(c * scale, r * scale, scale, scale); }
+      else if (ch === 'D' || ch === 'E') { ctx.fillStyle = '#f59e0b'; ctx.fillRect(c * scale, r * scale, scale, scale); }
+      else if (ch === 'V' || ch === 'N') { ctx.fillStyle = '#a855f7'; ctx.fillRect(c * scale, r * scale, scale, scale); }
+    }
+  }
+
+  // Enemies
+  ctx.fillStyle = '#ffd700';
+  enemies.forEach(en => {
+    const gx = (en.pos.x / CELL + cols / 2) * scale;
+    const gz = (en.pos.z / CELL + rows / 2) * scale;
+    ctx.beginPath(); ctx.arc(gx, gz, 2.5, 0, Math.PI * 2); ctx.fill();
+  });
+
+  // CaseOh Player Dot
+  const px = (camera.position.x / CELL + cols / 2) * scale;
+  const pz = (camera.position.z / CELL + rows / 2) * scale;
+  ctx.fillStyle = '#ff453a';
+  ctx.beginPath(); ctx.arc(px, pz, 3.5, 0, Math.PI * 2); ctx.fill();
+}
+
+function startNewGame() {
+  SFX.init();
+  state.hp = 200;
+  state.armor = 100;
+  state.stylePoints = 0;
+  state.unlockedWeapons = [true, false, false, false, false, false];
+  document.querySelectorAll('.wep-slot').forEach((el, i) => {
+    el.classList.toggle('unlocked', i === 0);
+    el.classList.toggle('active', i === 0);
+  });
+  switchWeapon(0);
+  document.getElementById('start-screen').style.display = 'none';
+  document.getElementById('end-screen').style.display = 'none';
+  document.getElementById('hud').style.display = 'block';
+  state.playing = true;
+  state.paused = false;
+  loadLevel(0);
+  canvas.requestPointerLock();
+}
+
+document.getElementById('start-btn').addEventListener('click', startNewGame);
+document.getElementById('restart-btn').addEventListener('click', startNewGame);
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
